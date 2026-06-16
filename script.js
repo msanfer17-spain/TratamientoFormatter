@@ -1,156 +1,132 @@
 const inputText = document.getElementById('inputText');
-const outputText = document.getElementById('outputText');
-const drugCount = document.getElementById('drugCount');
-const copyOutput = document.getElementById('copyOutput');
-const clearAll = document.getElementById('clearAll');
-const loadExample = document.getElementById('loadExample');
-const toast = document.getElementById('toast');
+const ocrText = document.getElementById('ocrText');
+const clinicalOutput = document.getElementById('clinicalOutput');
+const patientOutput = document.getElementById('patientOutput');
+const ocrStatus = document.getElementById('ocrStatus');
+const ocrProgress = document.getElementById('ocrProgress');
+const imageInput = document.getElementById('imageInput');
+const dropzone = document.getElementById('dropzone');
 
-const options = {
-  stripCodes: document.getElementById('stripCodes'),
-  lowercase: document.getElementById('lowercase'),
-  fixAccidentalCommas: document.getElementById('fixAccidentalCommas'),
-  removeEllipsisSpaces: document.getElementById('removeEllipsisSpaces'),
-};
-
-const exampleTreatment = `C) DAFLON 500 M... (0-0-1-0)
-
+const sample = `C) DAFLON 500 M... (0-0-1-0)
 (C) FOSTER 200 M... (2-0-2-0)
-
-(C) UNIVERSAL-CH... (1 cada 4 mes)
-
 (D) TRAMADOL/PAR... (1-0-0-1)
-
 (D) METAMIZOL 57... (1-1-1-0)
-
-(D) PARACETAMOL ... (1-0-1-0)
-
-(A) BROMAZEPAM 1... (0-0-0-1)
-
-(C) PLANTAGO OVA... (1-0-0-0)
-
-(C) EUTIROX 100 ... (2 cada 1 semanas)
-
 (C) EUTIROX 88 M... (1,-0-0-0)
-
-(C) MINOXIDIL BI... (1 cada 24 horas)
-
-(C) FARMALASTIC ... (1 cada 6 mes)
-
 (C) DOXAZOSINA 8... (0-0-0,5-0)
-
-(C) LORAZEPAM 1 ... (1 cada 3 dias)
-
 (C) DAPAGLIFLOZI... (1-0-0-0)
-
-(C) ATROALDO 20 ... (2-2-2-0)
-
-(C) IDEOS 500 MG... (0-1-0-0)
-
-(C) FUROSEMIDA 4... (1-0-0-0)
-
 (C) ADIRO 100 MG... (0-1-0-0)
-
-(C) OLMESARTAN 4... (0-0-1-0)
-
-(C) BISOPROLOL 5... (1-0-0-0)
-
-(D) ESOMEPRAZOL ... (1-0-1-0)
-
-(C) EZETIMIBA 10... (1-0-0-0)
-
-(C) CAFINITRINA ... (3 cada 1 semanas)`;
-
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add('show');
-  window.setTimeout(() => toast.classList.remove('show'), 1800);
-}
+(C) BISOPROLOL 5... (1-0-0-0)`;
 
 function normalizeLine(line) {
-  let cleaned = line.trim();
-
-  if (!cleaned) return '';
-
-  if (options.stripCodes.checked) {
-    // Elimina prefijos administrativos habituales: C), (C), D), (D), A), (A), etc.
-    cleaned = cleaned.replace(/^\(?\s*[a-z]\s*\)?\s+/i, '');
-  }
-
-  if (options.removeEllipsisSpaces.checked) {
-    cleaned = cleaned
-      .replace(/\s+/g, ' ')
-      .replace(/\s+\.\.\./g, '...')
-      .replace(/\.\.\.\s+/g, '... ')
-      .replace(/\s+\(/g, ' (')
-      .replace(/\(\s+/g, '(')
-      .replace(/\s+\)/g, ')');
-  }
-
-  if (options.fixAccidentalCommas.checked) {
-    // Corrige solo comas claramente accidentales antes de un guion: 1,-0 -> 1-0.
-    // No cambia decimales válidos como 0,5.
-    cleaned = cleaned.replace(/(\d),-/g, '$1-');
-  }
-
-  if (options.lowercase.checked) {
-    cleaned = cleaned.toLocaleLowerCase('es-ES');
-  }
-
-  return cleaned;
+  return line
+    .replace(/^\s*\(?[a-zA-Z]\)?\s*\)?\s*/u, '') // quita C), (C), D), etc. al inicio
+    .replace(/\s+/g, ' ')
+    .replace(/\s+\.\.\./g, '...')
+    .replace(/,\s*-/g, '-') // corrige 1,-0 sin romper 0,5
+    .replace(/\(\s*/g, '(')
+    .replace(/\s*\)/g, ')')
+    .trim()
+    .toLowerCase();
 }
 
-function formatTreatment(rawText) {
-  const items = rawText
-    .split(/\n+/)
+function extractItems(raw) {
+  if (!raw || !raw.trim()) return [];
+  const cleaned = raw
+    .replace(/\r/g, '\n')
+    .replace(/[•·]/g, '\n')
+    .replace(/\t/g, ' ');
+
+  // Divide por líneas que contengan prefijo de medicamento o por salto de línea.
+  return cleaned
+    .split('\n')
     .map(normalizeLine)
-    .filter(Boolean);
-
-  return {
-    text: items.join('; '),
-    count: items.length,
-  };
+    .filter(Boolean)
+    .filter(line => /\(/.test(line) || /\d/.test(line))
+    .filter(line => !/^tratamiento/i.test(line));
 }
 
-function updateOutput() {
-  const formatted = formatTreatment(inputText.value);
-  outputText.value = formatted.text;
-  drugCount.textContent = String(formatted.count);
-  localStorage.setItem('tratamientoFormatter.input', inputText.value);
+function toClinical(items) {
+  if (!items.length) return '';
+  return `medicación habitual: ${items.join('; ')}`;
 }
 
-inputText.addEventListener('input', updateOutput);
-Object.values(options).forEach(option => option.addEventListener('change', updateOutput));
-
-copyOutput.addEventListener('click', async () => {
-  if (!outputText.value.trim()) {
-    showToast('No hay texto para copiar');
-    return;
+function pautaToPatientText(pauta) {
+  const p = pauta.replace(/[()]/g, '').trim();
+  const schedule = p.match(/^(\d+(?:,\d+)?)-(\d+(?:,\d+)?)-(\d+(?:,\d+)?)-(\d+(?:,\d+)?)$/);
+  if (schedule) {
+    const [ , desayuno, comida, cena, noche ] = schedule;
+    const parts = [];
+    if (desayuno !== '0') parts.push(`${desayuno} en desayuno`);
+    if (comida !== '0') parts.push(`${comida} en comida`);
+    if (cena !== '0') parts.push(`${cena} en cena`);
+    if (noche !== '0') parts.push(`${noche} por la noche`);
+    return parts.length ? parts.join(', ') : p;
   }
+  return p;
+}
 
+function toPatient(items) {
+  if (!items.length) return '';
+  const rows = items.map(item => {
+    const match = item.match(/^(.*?)\s*(\([^)]*\))\s*$/);
+    if (!match) return `- ${item}`;
+    const name = match[1].trim();
+    const pauta = pautaToPatientText(match[2]);
+    return `- ${name}: ${pauta}.`;
+  });
+  return `Tratamiento al alta. Tome la medicación exactamente como se indica:\n${rows.join('\n')}`;
+}
+
+function format(raw) {
+  const items = extractItems(raw);
+  clinicalOutput.value = toClinical(items);
+  patientOutput.value = toPatient(items);
+}
+
+function setActiveTab(id) {
+  document.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === id));
+  document.querySelectorAll('.panel').forEach(panel => panel.classList.toggle('active', panel.id === id));
+}
+
+document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => setActiveTab(btn.dataset.tab)));
+document.getElementById('formatTextBtn').addEventListener('click', () => format(inputText.value));
+document.getElementById('formatOcrBtn').addEventListener('click', () => format(ocrText.value));
+document.getElementById('loadSampleBtn').addEventListener('click', () => { inputText.value = sample; format(sample); });
+document.getElementById('clearBtn').addEventListener('click', () => {
+  inputText.value = ''; ocrText.value = ''; clinicalOutput.value = ''; patientOutput.value = '';
+  imageInput.value = ''; ocrProgress.value = 0; ocrStatus.textContent = 'Sin imagen cargada';
+});
+
+document.querySelectorAll('.copyBtn').forEach(btn => btn.addEventListener('click', async () => {
+  const el = document.getElementById(btn.dataset.copy);
+  if (!el.value) return;
+  await navigator.clipboard.writeText(el.value);
+  const old = btn.textContent;
+  btn.textContent = 'Copiado';
+  setTimeout(() => btn.textContent = old, 1200);
+}));
+
+async function runOcr(file) {
+  if (!file) return;
+  ocrStatus.textContent = 'Leyendo imagen...';
+  ocrProgress.value = 0;
   try {
-    await navigator.clipboard.writeText(outputText.value);
-    showToast('Tratamiento copiado');
-  } catch (error) {
-    outputText.select();
-    document.execCommand('copy');
-    showToast('Tratamiento copiado');
+    const result = await Tesseract.recognize(file, 'spa+eng', {
+      logger: m => {
+        if (m.status) ocrStatus.textContent = `${m.status}${m.progress ? ` ${Math.round(m.progress * 100)}%` : ''}`;
+        if (m.progress) ocrProgress.value = m.progress;
+      }
+    });
+    ocrText.value = result.data.text || '';
+    ocrStatus.textContent = 'OCR completado. Revisa el texto antes de formatear.';
+    format(ocrText.value);
+  } catch (err) {
+    console.error(err);
+    ocrStatus.textContent = 'No se pudo leer la imagen. Prueba con una captura más nítida.';
   }
-});
-
-clearAll.addEventListener('click', () => {
-  inputText.value = '';
-  updateOutput();
-  inputText.focus();
-});
-
-loadExample.addEventListener('click', () => {
-  inputText.value = exampleTreatment;
-  updateOutput();
-});
-
-const savedInput = localStorage.getItem('tratamientoFormatter.input');
-if (savedInput) {
-  inputText.value = savedInput;
-  updateOutput();
 }
+
+imageInput.addEventListener('change', e => runOcr(e.target.files[0]));
+['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('dragover'); }));
+['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('dragover'); }));
+dropzone.addEventListener('drop', e => runOcr(e.dataTransfer.files[0]));

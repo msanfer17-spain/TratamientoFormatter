@@ -3,60 +3,83 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Formateador de tratamientos para historia clínica</title>
-  <meta name="description" content="Pega un tratamiento copiado del sistema hospitalario y conviértelo en una línea horizontal en minúsculas, lista para pegar en la historia clínica." />
+  <title>Tratamiento Formatter</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="app-shell">
-    <section class="hero">
+  <main class="app">
+    <header class="hero">
       <div>
-        <p class="eyebrow">Utilidad clínica</p>
-        <h1>Formateador de tratamientos</h1>
-        <p class="subtitle">Pega el tratamiento tal como sale de la aplicación del hospital. La herramienta lo limpia, elimina prefijos administrativos y genera una línea horizontal en minúsculas lista para copiar.</p>
+        <p class="eyebrow">Herramienta clínica</p>
+        <h1>Tratamiento Formatter</h1>
+        <p class="subtitle">Pega un tratamiento o sube una captura. Obtén una versión lista para historia clínica y otra comprensible para el informe de alta.</p>
       </div>
-      <div class="status-card" aria-live="polite">
-        <span id="drugCount">0</span>
-        <small>fármacos detectados</small>
+      <button id="clearBtn" class="ghost">Limpiar</button>
+    </header>
+
+    <section class="tabs" aria-label="Modo de entrada">
+      <button class="tab active" data-tab="textPanel">Pegar texto</button>
+      <button class="tab" data-tab="imagePanel">Subir imagen / captura</button>
+    </section>
+
+    <section id="textPanel" class="panel active">
+      <label for="inputText">Tratamiento original</label>
+      <textarea id="inputText" placeholder="Pega aquí el tratamiento tal como sale de la aplicación del hospital..."></textarea>
+      <div class="actions">
+        <button id="formatTextBtn" class="primary">Formatear texto</button>
+        <button id="loadSampleBtn" class="secondary">Cargar ejemplo</button>
       </div>
     </section>
 
-    <section class="workspace">
-      <article class="panel">
-        <div class="panel-header">
-          <h2>Entrada</h2>
-          <button id="loadExample" type="button" class="ghost-button">Cargar ejemplo</button>
-        </div>
-        <textarea id="inputText" spellcheck="false" placeholder="Pega aquí el tratamiento copiado del sistema hospitalario..."></textarea>
-      </article>
+    <section id="imagePanel" class="panel">
+      <label for="imageInput">Captura o foto del tratamiento</label>
+      <div class="dropzone" id="dropzone">
+        <input id="imageInput" type="file" accept="image/*" />
+        <p><strong>Arrastra una imagen aquí</strong> o pulsa para seleccionarla.</p>
+        <small>El OCR se hace en tu navegador con Tesseract.js. Puede tardar unos segundos.</small>
+      </div>
+      <div class="ocr-row">
+        <progress id="ocrProgress" max="1" value="0"></progress>
+        <span id="ocrStatus">Sin imagen cargada</span>
+      </div>
+      <label for="ocrText">Texto reconocido editable</label>
+      <textarea id="ocrText" placeholder="Aquí aparecerá el texto reconocido. Puedes corregirlo antes de formatear."></textarea>
+      <div class="actions">
+        <button id="formatOcrBtn" class="primary">Formatear texto OCR</button>
+      </div>
+    </section>
 
-      <article class="panel">
-        <div class="panel-header">
-          <h2>Salida para historia clínica</h2>
-          <div class="actions">
-            <button id="copyOutput" type="button">Copiar</button>
-            <button id="clearAll" type="button" class="ghost-button">Limpiar</button>
+    <section class="outputs">
+      <article class="output-card">
+        <div class="output-header">
+          <div>
+            <p class="eyebrow">Formato historia</p>
+            <h2>Para pegar en historia clínica</h2>
           </div>
+          <button class="copyBtn secondary" data-copy="clinicalOutput">Copiar</button>
         </div>
-        <textarea id="outputText" spellcheck="false" readonly placeholder="Aquí aparecerá el tratamiento formateado..."></textarea>
+        <textarea id="clinicalOutput" readonly placeholder="medicación habitual: ..."></textarea>
       </article>
-    </section>
 
-    <section class="options" aria-label="Opciones de formato">
-      <label><input id="stripCodes" type="checkbox" checked /> Quitar prefijos tipo (C), (D), (A)</label>
-      <label><input id="lowercase" type="checkbox" checked /> Convertir a minúsculas</label>
-      <label><input id="fixAccidentalCommas" type="checkbox" checked /> Corregir coma accidental antes de guion, por ejemplo 1,-0 → 1-0</label>
-      <label><input id="removeEllipsisSpaces" type="checkbox" checked /> Normalizar espacios y saltos de línea</label>
+      <article class="output-card">
+        <div class="output-header">
+          <div>
+            <p class="eyebrow">Formato alta</p>
+            <h2>Para informe de alta / paciente</h2>
+          </div>
+          <button class="copyBtn secondary" data-copy="patientOutput">Copiar</button>
+        </div>
+        <textarea id="patientOutput" readonly placeholder="Tratamiento al alta: ..."></textarea>
+      </article>
     </section>
 
     <section class="notes">
-      <h2>Formato generado</h2>
-      <p><strong>Ejemplo:</strong> adiro 100 mg... (0-1-0-0); bisoprolol 5... (1-0-0-0); ezetimiba 10... (1-0-0-0)</p>
-      <p class="warning">La herramienta no interpreta ni valida dosis. Solo maqueta texto para facilitar el pegado en la historia clínica.</p>
+      <h3>Notas</h3>
+      <p>Revisa siempre el resultado antes de pegarlo. Los nombres truncados con “...” se conservan tal cual salvo correcciones simples.</p>
     </section>
   </main>
 
-  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
