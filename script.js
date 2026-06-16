@@ -7,26 +7,122 @@ const ocrProgress = document.getElementById('ocrProgress');
 const imageInput = document.getElementById('imageInput');
 const dropzone = document.getElementById('dropzone');
 
-const sample = `C) DAFLON 500 M... (0-0-1-0)
-(C) FOSTER 200 M... (2-0-2-0)
-(D) TRAMADOL/PAR... (1-0-0-1)
-(D) METAMIZOL 57... (1-1-1-0)
-(C) EUTIROX 88 M... (1,-0-0-0)
-(C) DOXAZOSINA 8... (0-0-0,5-0)
-(C) DAPAGLIFLOZI... (1-0-0-0)
-(C) ADIRO 100 MG... (0-1-0-0)
-(C) BISOPROLOL 5... (1-0-0-0)`;
+const sample = `·Tratamiento al alta. Tome la medicación exactamente como se indica:
+- omeprazol 20...: 1 cada 12 horas.
+- pradaxa 150...: 1 en desayuno, 1 en cena.
+- amiodarona 2...: 1 en desayuno.
+- furosemida 4...: 2 en desayuno.
+- trulicity 0,...: 1 cada 7 dias.
+- trazodona 10...: 1 por la noche.
+- rosuvastatin...: 1 en cena.
+- bisoprolol 2...: 0,5 en desayuno.
+- toujeo 300 u...: 35 en cena.
+- valsartan /...: 1 en desayuno, 0,5 en cena.
+- solinitrina...: 1 en desayuno.
+- synjardy 12,...: 1 en desayuno, 1 en cena.
+- lexatin 1.5m...: 1 por la noche.
+- eplerenona 2...: 1 en desayuno.
+- paracetamol...: 1 en desayuno, 1 en comida, 1 en cena.
+- acido acetil...: 1 en comida.`;
+
+// Diccionario editable de expansiones. La clave es el comienzo truncado que suele devolver el hospital.
+// Mantener las claves en minúsculas, sin tildes si se desea más tolerancia.
+const drugExpansions = [
+  ['acido acetil', 'ácido acetilsalicílico 100 mg'],
+  ['atorvastatin 4', 'atorvastatina 40 mg'],
+  ['atorvastatin', 'atorvastatina'],
+  ['rosuvastatin', 'rosuvastatina'],
+  ['rosuvastatina 2', 'rosuvastatina 20 mg'],
+  ['omeprazol 20', 'omeprazol 20 mg'],
+  ['pradaxa 150', 'pradaxa 150 mg'],
+  ['amiodarona 2', 'amiodarona 200 mg'],
+  ['furosemida 4', 'furosemida 40 mg'],
+  ['trulicity 0,', 'trulicity 0,75 mg'],
+  ['trazodona 10', 'trazodona 100 mg'],
+  ['bisoprolol 2', 'bisoprolol 2,5 mg'],
+  ['bisoprolol 5', 'bisoprolol 5 mg'],
+  ['toujeo 300 u', 'toujeo 300 unidades/ml'],
+  ['valsartan /', 'valsartán / hidroclorotiazida'],
+  ['valsartan', 'valsartán'],
+  ['solinitrina', 'solinitrina'],
+  ['synjardy 12,', 'synjardy 12,5/1000 mg'],
+  ['lexatin 1.5m', 'lexatin 1,5 mg'],
+  ['lexatin 1,5m', 'lexatin 1,5 mg'],
+  ['eplerenona 2', 'eplerenona 25 mg'],
+  ['paracetamol', 'paracetamol'],
+  ['adiro 100', 'adiro 100 mg'],
+  ['ezetimiba 10', 'ezetimiba 10 mg'],
+  ['dapagliflozi', 'dapagliflozina'],
+  ['doxazosina 8', 'doxazosina 8 mg'],
+  ['eutirox 100', 'eutirox 100 mcg'],
+  ['eutirox 88', 'eutirox 88 mcg'],
+  ['metamizol 57', 'metamizol 575 mg'],
+  ['bromazepam 1', 'bromazepam 1,5 mg']
+];
+
+function stripAccents(text) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function expandDrugName(name) {
+  let cleaned = name
+    .replace(/\.{2,}/g, '')      // elimina puntos suspensivos
+    .replace(/\s+([/:])/g, '$1')
+    .replace(/([/:])\s+/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const comparable = stripAccents(cleaned.toLowerCase());
+  let best = null;
+  for (const [prefix, expansion] of drugExpansions) {
+    const key = stripAccents(prefix.toLowerCase());
+    if (comparable.startsWith(key) && (!best || key.length > best.key.length)) {
+      best = { key, expansion };
+    }
+  }
+  return best ? best.expansion : cleaned;
+}
+
+function normalizeDoseText(text) {
+  return text
+    .replace(/!+/g, '')
+    .replace(/\.{2,}/g, '')
+    .replace(/\bdias\b/g, 'días')
+    .replace(/\bsemanas\b/g, 'semanas')
+    .replace(/,\s*-/g, '-') // corrige 1,-0 sin romper 0,5
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function normalizeLine(line) {
-  return line
+  let txt = line
+    .replace(/^\s*[-–—]+\s*/u, '')
     .replace(/^\s*\(?[a-zA-Z]\)?\s*\)?\s*/u, '') // quita C), (C), D), etc. al inicio
+    .replace(/\t/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/\s+\.\.\./g, '...')
-    .replace(/,\s*-/g, '-') // corrige 1,-0 sin romper 0,5
-    .replace(/\(\s*/g, '(')
-    .replace(/\s*\)/g, ')')
     .trim()
     .toLowerCase();
+
+  if (!txt) return '';
+  if (/^tratamiento\s+al\s+alta/i.test(txt) || /^tome\s+la\s+medicaci/i.test(txt)) return '';
+
+  // Formato tipo: "omeprazol 20...: 1 cada 12 horas."
+  const colon = txt.match(/^(.+?):\s*(.+)$/);
+  if (colon) {
+    const name = expandDrugName(colon[1]);
+    const dose = normalizeDoseText(colon[2]);
+    return `${name} (${dose})`;
+  }
+
+  // Formato tipo: "ADIRO 100 MG... (0-1-0-0)"
+  const paren = txt.match(/^(.*?)\s*(\([^)]*\))\s*$/);
+  if (paren) {
+    const name = expandDrugName(paren[1]);
+    const dose = normalizeDoseText(paren[2].replace(/[()]/g, ''));
+    return `${name} (${dose})`;
+  }
+
+  return normalizeDoseText(expandDrugName(txt));
 }
 
 function extractItems(raw) {
@@ -36,7 +132,6 @@ function extractItems(raw) {
     .replace(/[•·]/g, '\n')
     .replace(/\t/g, ' ');
 
-  // Divide por líneas que contengan prefijo de medicamento o por salto de línea.
   return cleaned
     .split('\n')
     .map(normalizeLine)
@@ -69,7 +164,7 @@ function toPatient(items) {
   if (!items.length) return '';
   const rows = items.map(item => {
     const match = item.match(/^(.*?)\s*(\([^)]*\))\s*$/);
-    if (!match) return `- ${item}`;
+    if (!match) return `- ${item}.`;
     const name = match[1].trim();
     const pauta = pautaToPatientText(match[2]);
     return `- ${name}: ${pauta}.`;

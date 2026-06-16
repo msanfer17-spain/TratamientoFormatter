@@ -1,23 +1,29 @@
-# Tratamiento Formatter
+# TratamientoFormatter
 
-Herramienta web estática para transformar tratamientos farmacológicos copiados desde la aplicación hospitalaria en texto listo para pegar en historia clínica o en un informe de alta comprensible para el paciente.
+Utilidad web estática para transformar tratamientos pegados desde el sistema hospitalario en texto limpio para historia clínica o informe de alta.
 
 ## Funciones
 
-- Pegar texto directamente.
-- Subir una captura o foto del tratamiento.
-- OCR local en el navegador mediante Tesseract.js.
-- Salida en minúsculas para historia clínica.
-- Salida estructurada para informe de alta/paciente.
-- Botones de copiar.
+- Pegar tratamiento en formato hospitalario.
+- Subir imagen/captura para OCR con Tesseract.js.
+- Formato historia clínica en una línea horizontal.
+- Formato informe de alta comprensible para paciente.
+- Limpieza de prefijos `(C)`, `(D)`, `(A)`, puntos suspensivos y saltos de línea.
+- Diccionario editable para expandir nombres truncados frecuentes.
 
-## Uso
+## Personalización
 
-1. Abrir `index.html` o publicar el repositorio en GitHub Pages.
-2. Pegar el tratamiento o subir una captura.
-3. Revisar el texto reconocido si se usa OCR.
-4. Copiar la salida deseada.
+Las expansiones están en `script.js`, variable:
 
-## Nota clínica
+```js
+const drugExpansions = [
+  ['acido acetil', 'ácido acetilsalicílico 100 mg'],
+  ['atorvastatin 4', 'atorvastatina 40 mg'],
+];
+```
 
-El resultado debe revisarse siempre antes de pegarse en una historia clínica o informe de alta. El OCR puede cometer errores, sobre todo con capturas borrosas, texto pequeño o nombres truncados.
+Añade nuevas entradas con el comienzo truncado del sistema y el nombre completo deseado.
+
+## Publicación
+
+Subir `index.html`, `styles.css`, `script.js`, `README.md` y `sample.txt` a GitHub Pages.
