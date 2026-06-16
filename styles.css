@@ -1,0 +1,236 @@
+:root {
+  --bg: #f3f6fb;
+  --panel: #ffffff;
+  --text: #172033;
+  --muted: #657083;
+  --line: #dce3ee;
+  --accent: #1f6feb;
+  --accent-dark: #1557bd;
+  --soft: #eaf2ff;
+  --danger-soft: #fff4df;
+  --shadow: 0 16px 40px rgba(31, 45, 70, 0.12);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top left, #e0ecff, transparent 34rem), var(--bg);
+  color: var(--text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.app-shell {
+  width: min(1180px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 40px 0;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 180px;
+  gap: 24px;
+  align-items: end;
+  margin-bottom: 28px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  font-size: .78rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4.2rem);
+  line-height: .95;
+  letter-spacing: -0.055em;
+}
+
+.subtitle {
+  max-width: 800px;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.55;
+  margin: 18px 0 0;
+}
+
+.status-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.status-card span {
+  display: block;
+  font-size: 3rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.status-card small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.panel {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+}
+
+.panel-header {
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.panel-header h2,
+.notes h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+textarea {
+  width: 100%;
+  min-height: 430px;
+  resize: vertical;
+  border: 0;
+  outline: none;
+  padding: 20px;
+  color: var(--text);
+  background: transparent;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: .96rem;
+  line-height: 1.55;
+}
+
+#outputText {
+  background: linear-gradient(180deg, #ffffff, #fbfdff);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+button {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  padding: 10px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .12s ease, background .12s ease;
+}
+
+button:hover { background: var(--accent-dark); transform: translateY(-1px); }
+button:active { transform: translateY(0); }
+
+.ghost-button {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.ghost-button:hover {
+  background: #d8e8ff;
+}
+
+.options {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  color: var(--muted);
+}
+
+.options label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: rgba(255,255,255,.72);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.options input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.notes {
+  margin-top: 20px;
+  background: rgba(255,255,255,.75);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 20px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.notes strong { color: var(--text); }
+
+.warning {
+  display: inline-block;
+  margin-bottom: 0;
+  padding: 10px 12px;
+  background: var(--danger-soft);
+  border-radius: 14px;
+  color: #7a5100;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(18px);
+  opacity: 0;
+  pointer-events: none;
+  background: #172033;
+  color: white;
+  border-radius: 999px;
+  padding: 12px 18px;
+  box-shadow: var(--shadow);
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (max-width: 860px) {
+  .hero,
+  .workspace,
+  .options {
+    grid-template-columns: 1fr;
+  }
+  .status-card {
+    text-align: left;
+  }
+}
